@@ -1,0 +1,12 @@
+{
+  "name": "lab3-web",
+  "private": true,
+  "scripts": {
+    "lint": "eslint src/main/webapp/resources"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.12.0",
+    "globals": "^17.13.0"
+  }
+}

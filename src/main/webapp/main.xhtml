@@ -1,0 +1,194 @@
+<ui:composition template="/WEB-INF/layout.xhtml"
+	xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="jakarta.faces.facelets"
+	xmlns:h="jakarta.faces.html"
+	xmlns:f="jakarta.faces.core"
+	xmlns:pt="jakarta.faces.passthrough"
+	xmlns:lab="jakarta.faces.composite/components">
+
+	<ui:define name="title">Проверка точек</ui:define>
+	<ui:define name="body">
+		<nav>
+			<h:form>
+				<h:outputText value="#{sessionScope.login}"/>
+				<h:link outcome="admin" value="Редактор области" rendered="#{login.admin}"/>
+				<h:commandLink value="Выйти" action="#{login.leave}"/>
+			</h:form>
+		</nav>
+
+		<h2>Координатная плоскость:</h2>
+		<canvas id="canvas_XYR" width="500" height="500"
+			aria-label="Координатная плоскость с голубой заданной областью."></canvas>
+
+		<h:panelGroup id="plotData" layout="block" styleClass="hidden"
+			pt:data-dx="#{pageData.area.dx}"
+			pt:data-dy="#{pageData.area.dy}"
+			pt:data-angle="#{pageData.area.angle}"
+			pt:data-legacy="#{pageData.area.legacy}">
+			<h:outputText value="#{pageData.markers}"/>
+		</h:panelGroup>
+
+		<section id="forms">
+			<h2>Введите числа:</h2>
+			<h:form id="point">
+				<fieldset class="version">
+					<legend>Версия области</legend>
+					<h:selectOneMenu id="area" value="#{pointView.areaId}">
+						<f:selectItems value="#{pageData.versions}" var="a"
+							itemValue="#{a.id}"
+							itemLabel="№ #{a.id} · (#{a.dx}, #{a.dy}), #{a.angle}° #{a.legacy ? '· архив ЛР 2' : ''}"/>
+						<f:ajax execute="@this" render=":plotData" onevent="afterUpdate"/>
+					</h:selectOneMenu>
+					<p id="archive" hidden="hidden">Архивная область доступна только для просмотра.</p>
+				</fieldset>
+
+				<fieldset>
+					<legend>Изменение X</legend>
+					<p>Выберите число X:</p>
+					<h:selectOneRadio id="x" value="#{pointView.x}"
+						required="true" requiredMessage="Выберите X.">
+						<f:selectItems value="#{pointView.XValues}"/>
+					</h:selectOneRadio>
+					<span id="errorX" class="error-message"></span>
+				</fieldset>
+
+				<fieldset>
+					<legend>Изменение Y</legend>
+					<h:panelGroup id="yBox" layout="block">
+						<lab:yInput id="y" value="#{pointView.y}"/>
+					</h:panelGroup>
+					<span id="errorY" class="error-message"></span>
+				</fieldset>
+
+				<fieldset>
+					<legend>Изменение R</legend>
+					<h:outputLabel for="r" value="Выберите число R:"/>
+					<h:selectOneMenu id="r" value="#{pointView.r}"
+						required="true" requiredMessage="Выберите R.">
+						<f:selectItem itemValue="" itemLabel="Выберите R" noSelectionOption="true"/>
+						<f:selectItems value="#{pointView.radiusValues}"/>
+					</h:selectOneMenu>
+					<span id="errorR" class="error-message"></span>
+				</fieldset>
+
+				<fieldset class="buttons">
+					<legend>Кнопочки</legend>
+					<h:commandButton id="submitButton" value="Рассчитать"
+						action="#{pointView.submit}" onclick="if (!validateForms()) return false">
+						<f:ajax execute="@form" render="yBox :notices :plotData :history:results"
+							onevent="afterUpdate"/>
+					</h:commandButton>
+				</fieldset>
+			</h:form>
+			<h:panelGroup id="notices" layout="block" pt:role="status">
+				<h:messages/>
+			</h:panelGroup>
+		</section>
+
+		<details>
+			<summary>Проверить JSON-файл</summary>
+			<label for="batch">Одна точка или массив до 500 точек</label>
+			<input type="file" id="batch" accept=".json,application/json"/>
+			<button id="upload" type="button">Проверить файл</button>
+			<p id="batchStatus" role="status"></p>
+		</details>
+
+		<section class="result">
+			<h2>Результаты попаданий:</h2>
+			<h:form id="history">
+				<div class="filters">
+					<label>Область
+						<h:selectOneMenu value="#{pointView.filterArea}">
+							<f:selectItem itemLabel="Все версии" itemValue="#{null}" noSelectionOption="true"/>
+							<f:selectItems value="#{pageData.versions}" var="a"
+								itemValue="#{a.id}" itemLabel="№ #{a.id}"/>
+						</h:selectOneMenu>
+					</label>
+
+					<label>Результат
+						<h:selectOneMenu value="#{pointView.hit}">
+							<f:selectItem itemLabel="Все" itemValue=""/>
+							<f:selectItem itemLabel="Попадание" itemValue="true"/>
+							<f:selectItem itemLabel="Промах" itemValue="false"/>
+						</h:selectOneMenu>
+					</label>
+
+					<label>С (UTC)
+						<h:inputText value="#{pointView.from}" pt:type="datetime-local"/>
+					</label>
+					<label>По (UTC)
+						<h:inputText value="#{pointView.until}" pt:type="datetime-local"/>
+					</label>
+
+					<label>Порядок
+						<h:selectOneMenu value="#{pointView.sort}">
+							<f:selectItem itemLabel="Сначала новые" itemValue="new"/>
+							<f:selectItem itemLabel="Сначала старые" itemValue="old"/>
+							<f:selectItem itemLabel="По возрастанию R" itemValue="radius"/>
+						</h:selectOneMenu>
+					</label>
+					<h:commandButton value="Применить" action="#{pointView.apply}">
+						<f:ajax execute="@form" render="results :notices"/>
+					</h:commandButton>
+				</div>
+
+				<h:panelGroup id="results" layout="block" styleClass="results">
+					<table id="resultTable">
+						<thead>
+							<tr>
+								<th>№</th>
+								<th>X</th>
+								<th>Y</th>
+								<th>R</th>
+								<th>Попал?</th>
+								<th>Область</th>
+								<th>Время попадания (UTC)</th>
+								<th>Время расчёта, нс</th>
+							</tr>
+						</thead>
+						<tbody id="resultTableBody">
+							<ui:repeat value="#{pageData.rows}" var="row">
+								<tr>
+									<td>#{row.id}</td>
+									<td>#{row.x}</td>
+									<td>#{row.y}</td>
+									<td>#{row.r}</td>
+									<td>#{row.hit ? 'Да' : 'Нет'}</td>
+									<td>
+										<h:link outcome="main" value="№ #{row.area.id}">
+											<f:param name="v" value="#{row.area.id}"/>
+											<f:param name="r" value="#{row.r}"/>
+										</h:link>
+									</td>
+									<td>#{row.checkedAt}</td>
+									<td>#{row.elapsedNs}</td>
+								</tr>
+							</ui:repeat>
+						</tbody>
+					</table>
+					<h:outputText value="Проверок по этим условиям пока нет." rendered="#{empty pageData.rows}"/>
+					<p>
+						<h:commandButton value="Назад" disabled="#{pageData.pageNumber le 1}"
+							action="#{pointView.turn(-1)}">
+							<f:ajax execute="@this" render="results"/>
+						</h:commandButton>
+						Страница #{pageData.pageNumber} из #{pageData.pageCount}
+						<h:commandButton value="Далее" disabled="#{pageData.pageNumber ge pageData.pageCount}"
+							action="#{pointView.turn(1)}">
+							<f:ajax execute="@this" render="results"/>
+						</h:commandButton>
+					</p>
+				</h:panelGroup>
+
+				<h:commandButton id="refresh" styleClass="hidden" value="Обновить">
+					<f:ajax execute="@this" render="results :plotData" onevent="afterUpdate"/>
+				</h:commandButton>
+			</h:form>
+			<h:link outcome="main" value="Форма для новой проверки"/>
+			<a href="#{request.contextPath}/api/history.csv">Скачать историю в CSV</a>
+		</section>
+
+		<span id="settings" data-context="#{request.contextPath}" data-csrf="#{sessionScope.csrf}"></span>
+		<h:outputScript name="script.js" target="body"/>
+	</ui:define>
+</ui:composition>

@@ -1,0 +1,23 @@
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:cc="jakarta.faces.composite"
+	xmlns:h="jakarta.faces.html"
+	xmlns:f="jakarta.faces.core"
+	xmlns:pt="jakarta.faces.passthrough">
+
+	<cc:interface>
+		<cc:attribute name="value" type="java.lang.String" required="true"/>
+	</cc:interface>
+
+	<cc:implementation>
+		<h:outputLabel for="textY" value="Введите число Y (−3 … 5):"/>
+		<h:inputText id="textY" value="#{cc.attrs.value}"
+			required="true" maxlength="100"
+			pt:placeholder="Впишите число"
+			pt:pattern="(-0*[0-2]|0*[0-4])([.,][0-9]+)?"
+			requiredMessage="Введите Y."
+			validatorMessage="Введите число строго между −3 и 5.">
+			<f:validateRegex pattern="(-0*[0-2]|0*[0-4])([.,][0-9]+)?"/>
+		</h:inputText>
+		<h:message for="textY" styleClass="error"/>
+	</cc:implementation>
+</html>
